@@ -1,0 +1,13 @@
+# Python 3.11. Versions used for the paper and tested in a fresh environment (Ubuntu, NVIDIA RTX 3090, driver 595, CUDA 13).
+# Exact versions of every dependency: requirements-lock.txt
+torch==2.15.0
+torchvision==0.29.2
+ultralytics==8.4.210
+opencv-python==5.0.0.93
+numpy==2.4.6
+pandas==3.1.1
+scipy==1.17.1
+matplotlib==3.11.2
+SimpleITK==2.5.8   # reading NODE21 (prepare/prepare_node21.py)
+dominate==3.1.0    # generator training (pix2pixhd/train.sh)
+# OpenCXR needs a separate Python 3.8 environment: requirements-opencxr.txt

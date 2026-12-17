@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: If you use this code or the annotations, please cite the article.
+title: Zone-balanced synthesis of lung nodules on chest radiographs - code and annotations
+type: software
+license: AGPL-3.0-only
+authors:
+  - {family-names: Yu, given-names: Jen-Ta}
+  - {family-names: Lee, given-names: Cheng-Chun}
+  - {family-names: Chiu, given-names: Pao-Chia}
+  - {family-names: Lin, given-names: Yi-Chen}
+  - {family-names: Lin, given-names: You‑Chien}
+  - {family-names: Chen, given-names: Po-Shen}
+  - {family-names: Chen, given-names: Hung-Hsun}
+  - {family-names: Chen, given-names: Sui-Pi}
+preferred-citation:
+  type: article
+  title: "Zone-balanced GAN synthesis of lung nodules improves detection on chest radiographs: a controlled comparison of placement strategies and synthesis methods"
+  status: submitted
+  authors:
+    - {family-names: Yu, given-names: Jen-Ta}
+    - {family-names: Lee, given-names: Cheng-Chun}
+    - {family-names: Chiu, given-names: Pao-Chia}
+    - {family-names: Lin, given-names: Yi-Chen}
+    - {family-names: Lin, given-names: You‑Chien}
+    - {family-names: Chen, given-names: Po-Shen}
+    - {family-names: Chen, given-names: Hung-Hsun}
+    - {family-names: Chen, given-names: Sui-Pi}

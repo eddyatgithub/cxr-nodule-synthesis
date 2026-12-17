@@ -1,0 +1,14 @@
+__pycache__/
+/data/
+/det_data/
+/det_synth/
+/det_runs/
+/third_party/
+/weights/*.pt
+/weights/*.pth
+/*.pt
+/results/*
+!/results/paper/
+.DS_Store
+/venv/
+/venv_opencxr/

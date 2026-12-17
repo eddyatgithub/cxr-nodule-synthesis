@@ -1,0 +1,123 @@
+diff --git a/data/aligned_dataset.py b/data/aligned_dataset.py
+index 29785c1..3756360 100755
+--- a/data/aligned_dataset.py
++++ b/data/aligned_dataset.py
+@@ -36,12 +36,15 @@ class AlignedDataset(BaseDataset):
+         ### input A (label maps)
+         A_path = self.A_paths[index]              
+         A = Image.open(A_path)        
++        if(A.size != (256, 256)):
++            print(A_path, A.size)
++        
+         params = get_params(self.opt, A.size)
+         if self.opt.label_nc == 0:
+-            transform_A = get_transform(self.opt, params)
++            transform_A = get_transform(self.opt, params, grayscale=(self.opt.input_nc == 1)) # for input_nc == 1
+             A_tensor = transform_A(A.convert('RGB'))
+         else:
+-            transform_A = get_transform(self.opt, params, method=Image.NEAREST, normalize=False)
++            transform_A = get_transform(self.opt, params, grayscale=False, method=Image.NEAREST, normalize=False) # for input_nc == 1
+             A_tensor = transform_A(A) * 255.0
+ 
+         B_tensor = inst_tensor = feat_tensor = 0
+@@ -49,7 +52,7 @@ class AlignedDataset(BaseDataset):
+         if self.opt.isTrain or self.opt.use_encoded_image:
+             B_path = self.B_paths[index]   
+             B = Image.open(B_path).convert('RGB')
+-            transform_B = get_transform(self.opt, params)      
++            transform_B = get_transform(self.opt, params, grayscale=(self.opt.output_nc == 1)) # for output_nc == 1      
+             B_tensor = transform_B(B)
+ 
+         ### if using instance maps        
+diff --git a/data/base_dataset.py b/data/base_dataset.py
+index ece8813..167ddee 100755
+--- a/data/base_dataset.py
++++ b/data/base_dataset.py
+@@ -30,8 +30,10 @@ def get_params(opt, size):
+     flip = random.random() > 0.5
+     return {'crop_pos': (x, y), 'flip': flip}
+ 
+-def get_transform(opt, params, method=Image.BICUBIC, normalize=True):
++def get_transform(opt, params, grayscale=False, method=Image.BICUBIC, normalize=True): # for input_nc == 1
+     transform_list = []
++    if grayscale: # for input_nc == 1
++        transform_list.append(transforms.Grayscale(1))
+     if 'resize' in opt.resize_or_crop:
+         osize = [opt.loadSize, opt.loadSize]
+         transform_list.append(transforms.Scale(osize, method))   
+@@ -53,8 +55,11 @@ def get_transform(opt, params, method=Image.BICUBIC, normalize=True):
+     transform_list += [transforms.ToTensor()]
+ 
+     if normalize:
+-        transform_list += [transforms.Normalize((0.5, 0.5, 0.5),
+-                                                (0.5, 0.5, 0.5))]
++        if grayscale: # for input_nc == 1
++            transform_list += [transforms.Normalize([0.5], [0.5])]
++        else: # for input_nc == 1
++            transform_list += [transforms.Normalize((0.5, 0.5, 0.5),
++                                                    (0.5, 0.5, 0.5))]
+     return transforms.Compose(transform_list)
+ 
+ def normalize():    
+@@ -87,4 +92,4 @@ def __crop(img, pos, size):
+ def __flip(img, flip):
+     if flip:
+         return img.transpose(Image.FLIP_LEFT_RIGHT)
+-    return img
++    return img
+\ No newline at end of file
+diff --git a/models/networks.py b/models/networks.py
+index ee05d85..5cdee4a 100755
+--- a/models/networks.py
++++ b/models/networks.py
+@@ -199,11 +199,19 @@ class GlobalGenerator(nn.Module):
+         for i in range(n_blocks):
+             model += [ResnetBlock(ngf * mult, padding_type=padding_type, activation=activation, norm_layer=norm_layer)]
+         
+-        ### upsample         
++#         ### upsample         
++#         for i in range(n_downsampling):
++#             mult = 2**(n_downsampling - i)
++#             model += [nn.ConvTranspose2d(ngf * mult, int(ngf * mult / 2), kernel_size=3, stride=2, padding=1, output_padding=1),
++#                        norm_layer(int(ngf * mult / 2)), activation]
++            
++        ### upsample (replace ConvTranspose2d with Upsample + Conv2d)
+         for i in range(n_downsampling):
+             mult = 2**(n_downsampling - i)
+-            model += [nn.ConvTranspose2d(ngf * mult, int(ngf * mult / 2), kernel_size=3, stride=2, padding=1, output_padding=1),
+-                       norm_layer(int(ngf * mult / 2)), activation]
++            model += [nn.Upsample(scale_factor=2, mode='bilinear', align_corners=True),  # Upsample by factor of 2
++                      nn.Conv2d(ngf * mult, int(ngf * mult / 2), kernel_size=3, stride=1, padding=1),
++                      norm_layer(int(ngf * mult / 2)), activation]
++        
+         model += [nn.ReflectionPad2d(3), nn.Conv2d(ngf, output_nc, kernel_size=7, padding=0), nn.Tanh()]        
+         self.model = nn.Sequential(*model)
+             
+diff --git a/models/pix2pixHD_model.py b/models/pix2pixHD_model.py
+index fafdec0..b6a776d 100755
+--- a/models/pix2pixHD_model.py
++++ b/models/pix2pixHD_model.py
+@@ -187,7 +187,15 @@ class Pix2PixHDModel(BaseModel):
+         # VGG feature matching loss
+         loss_G_VGG = 0
+         if not self.opt.no_vgg_loss:
+-            loss_G_VGG = self.criterionVGG(fake_image, real_image) * self.opt.lambda_feat
++            if self.opt.input_nc == 1: # for input_nc == 1
++                image_shape = fake_image.shape
++                fake_image3 = torch.zeros([image_shape[0],3,image_shape[2],image_shape[3]])
++                real_image3 = torch.zeros([image_shape[0],3,image_shape[2],image_shape[3]])
++                fake_image3[:,0,:,:] = fake_image3[:,1,:,:] = fake_image3[:,2,:,:] = fake_image
++                real_image3[:, 0, :, :] = real_image3[:, 1, :, :] = real_image3[:, 2, :, :] = real_image
++                loss_G_VGG = self.criterionVGG(fake_image3.cuda(), real_image3.cuda()) * self.opt.lambda_feat
++            else:
++                loss_G_VGG = self.criterionVGG(fake_image, real_image) * self.opt.lambda_feat
+         
+         # Only return the fake_B image if necessary to save BW
+         return [ self.loss_filter( loss_G_GAN, loss_G_GAN_Feat, loss_G_VGG, loss_D_real, loss_D_fake ), None if not infer else fake_image ]
+@@ -301,4 +309,4 @@ class InferenceModel(Pix2PixHDModel):
+         label, inst = inp
+         return self.inference(label, inst)
+ 
+-        
++        
+\ No newline at end of file
